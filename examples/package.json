@@ -1,0 +1,22 @@
+{
+  "name": "live-transcribe-examples",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Examples for the live-transcribe library",
+  "scripts": {
+    "basic": "echo 'Open basic-usage.html in a browser'",
+    "deepgram": "ts-node deepgram-example.ts",
+    "assemblyai": "ts-node assemblyai-example.ts",
+    "session": "ts-node session-management.ts",
+    "export": "ts-node export-formats.ts",
+    "custom": "ts-node custom-provider.ts",
+    "all": "npm run deepgram && npm run assemblyai && npm run session"
+  },
+  "devDependencies": {
+    "ts-node": "^10.9.2",
+    "typescript": "^5.3.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

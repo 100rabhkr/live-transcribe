@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Transcribe - Browser Test</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      color: #666;
+      margin-bottom: 30px;
+    }
+    .settings {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 20px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .setting-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .setting-group label {
+      font-weight: 500;
+      color: #555;
+    }
+    .setting-group select {
+      padding: 8px 12px;
+      font-size: 14px;
+      border-radius: 6px;
+      border: 1px solid #ddd;
+      background: white;
+      cursor: pointer;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 12px 24px;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    #startBtn {
+      background: #4CAF50;
+      color: white;
+    }
+    #startBtn:hover:not(:disabled) {
+      background: #45a049;
+    }
+    #stopBtn {
+      background: #f44336;
+      color: white;
+    }
+    #stopBtn:hover:not(:disabled) {
+      background: #da190b;
+    }
+    #pauseBtn {
+      background: #ff9800;
+      color: white;
+    }
+    #pauseBtn:hover:not(:disabled) {
+      background: #e68a00;
+    }
+    #clearBtn {
+      background: #9e9e9e;
+      color: white;
+    }
+    #clearBtn:hover:not(:disabled) {
+      background: #757575;
+    }
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 20px;
+      padding: 10px 15px;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      flex-wrap: wrap;
+    }
+    .status-indicator {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #ccc;
+    }
+    .status-indicator.active {
+      background: #4CAF50;
+      animation: pulse 1s infinite;
+    }
+    .status-indicator.paused {
+      background: #ff9800;
+    }
+    .status-indicator.error {
+      background: #f44336;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .transcript-container {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      min-height: 300px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .transcript-container h3 {
+      margin-top: 0;
+      color: #333;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .language-badge {
+      font-size: 12px;
+      background: #e3f2fd;
+      color: #1976D2;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-weight: normal;
+    }
+    #transcriptOutput {
+      line-height: 1.8;
+      color: #333;
+    }
+    .interim {
+      color: #999;
+      font-style: italic;
+    }
+    .final {
+      color: #333;
+    }
+    .stats {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f9f9f9;
+      border-radius: 8px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 15px;
+    }
+    .stat-item {
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 24px;
+      font-weight: bold;
+      color: #333;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: #666;
+      text-transform: uppercase;
+    }
+    .error-message {
+      background: #ffebee;
+      color: #c62828;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: none;
+    }
+    .browser-warning {
+      background: #fff3e0;
+      color: #e65100;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .export-section {
+      margin-top: 20px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .export-section select {
+      padding: 8px 12px;
+      font-size: 14px;
+      border-radius: 4px;
+      border: 1px solid #ddd;
+    }
+    #exportBtn {
+      background: #2196F3;
+      color: white;
+      padding: 8px 16px;
+      font-size: 14px;
+    }
+    #exportBtn:hover:not(:disabled) {
+      background: #1976D2;
+    }
+  </style>
+</head>
+<body>
+  <h1>Live Transcribe - Browser Test</h1>
+  <p class="subtitle">Test the @360labs/live-transcribe library with Web Speech API</p>
+  <p style="color: #888; font-size: 12px; margin-top: -20px; margin-bottom: 20px;">Built by 360labs</p>
+
+  <div id="browserWarning" class="browser-warning" style="display: none;">
+    <strong>Warning:</strong> Web Speech API is not supported in this browser.
+    Please use Chrome, Edge, or Safari.
+  </div>
+
+  <div id="errorMessage" class="error-message"></div>
+
+  <div class="settings">
+    <div class="setting-group">
+      <label for="languageSelect">Language:</label>
+      <select id="languageSelect">
+        <optgroup label="English">
+          <option value="en-US" selected>English (US)</option>
+          <option value="en-GB">English (UK)</option>
+          <option value="en-AU">English (Australia)</option>
+          <option value="en-IN">English (India)</option>
+          <option value="en-CA">English (Canada)</option>
+        </optgroup>
+        <optgroup label="Spanish">
+          <option value="es-ES">Spanish (Spain)</option>
+          <option value="es-MX">Spanish (Mexico)</option>
+          <option value="es-AR">Spanish (Argentina)</option>
+        </optgroup>
+        <optgroup label="French">
+          <option value="fr-FR">French (France)</option>
+          <option value="fr-CA">French (Canada)</option>
+        </optgroup>
+        <optgroup label="German">
+          <option value="de-DE">German (Germany)</option>
+          <option value="de-AT">German (Austria)</option>
+        </optgroup>
+        <optgroup label="Portuguese">
+          <option value="pt-BR">Portuguese (Brazil)</option>
+          <option value="pt-PT">Portuguese (Portugal)</option>
+        </optgroup>
+        <optgroup label="Italian">
+          <option value="it-IT">Italian</option>
+        </optgroup>
+        <optgroup label="Asian Languages">
+          <option value="zh-CN">Chinese (Simplified)</option>
+          <option value="zh-TW">Chinese (Traditional)</option>
+          <option value="ja-JP">Japanese</option>
+          <option value="ko-KR">Korean</option>
+          <option value="hi-IN">Hindi</option>
+          <option value="th-TH">Thai</option>
+          <option value="vi-VN">Vietnamese</option>
+          <option value="id-ID">Indonesian</option>
+          <option value="ms-MY">Malay</option>
+        </optgroup>
+        <optgroup label="Other European">
+          <option value="nl-NL">Dutch</option>
+          <option value="pl-PL">Polish</option>
+          <option value="ru-RU">Russian</option>
+          <option value="uk-UA">Ukrainian</option>
+          <option value="cs-CZ">Czech</option>
+          <option value="sv-SE">Swedish</option>
+          <option value="da-DK">Danish</option>
+          <option value="fi-FI">Finnish</option>
+          <option value="no-NO">Norwegian</option>
+          <option value="el-GR">Greek</option>
+          <option value="tr-TR">Turkish</option>
+          <option value="ro-RO">Romanian</option>
+          <option value="hu-HU">Hungarian</option>
+        </optgroup>
+        <optgroup label="Middle Eastern">
+          <option value="ar-SA">Arabic (Saudi Arabia)</option>
+          <option value="ar-EG">Arabic (Egypt)</option>
+          <option value="he-IL">Hebrew</option>
+          <option value="fa-IR">Persian</option>
+        </optgroup>
+      </select>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div id="statusIndicator" class="status-indicator"></div>
+    <span>Status: <strong id="statusText">Idle</strong></span>
+    <span>|</span>
+    <span>Session: <strong id="sessionId">-</strong></span>
+    <span>|</span>
+    <span>Language: <strong id="currentLanguage">en-US</strong></span>
+  </div>
+
+  <div class="controls">
+    <button id="startBtn">Start Transcription</button>
+    <button id="pauseBtn" disabled>Pause</button>
+    <button id="stopBtn" disabled>Stop</button>
+    <button id="clearBtn">Clear</button>
+  </div>
+
+  <div class="transcript-container">
+    <h3>
+      Transcription
+      <span id="languageBadge" class="language-badge">English (US)</span>
+    </h3>
+    <div id="transcriptOutput">
+      <p style="color: #999;">Click "Start Transcription" and speak into your microphone...</p>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stats-grid">
+      <div class="stat-item">
+        <div class="stat-value" id="wordCount">0</div>
+        <div class="stat-label">Words</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="transcriptCount">0</div>
+        <div class="stat-label">Segments</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="duration">0:00</div>
+        <div class="stat-label">Duration</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="avgConfidence">-</div>
+        <div class="stat-label">Avg Confidence</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="export-section">
+    <select id="exportFormat">
+      <option value="text">Plain Text</option>
+      <option value="json">JSON</option>
+      <option value="srt">SRT Subtitles</option>
+      <option value="vtt">VTT Subtitles</option>
+      <option value="csv">CSV</option>
+    </select>
+    <button id="exportBtn">Export Transcript</button>
+  </div>
+
+  <!-- Load the built library -->
+  <script type="module">
+    // Import from the built ESM module
+    import {
+      createSession,
+      TranscriptionProvider,
+      SessionState,
+      BaseTranscriber
+    } from '../dist/index.mjs';
+
+    // DOM Elements
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const exportFormat = document.getElementById('exportFormat');
+    const languageSelect = document.getElementById('languageSelect');
+    const transcriptOutput = document.getElementById('transcriptOutput');
+    const statusIndicator = document.getElementById('statusIndicator');
+    const statusText = document.getElementById('statusText');
+    const sessionIdEl = document.getElementById('sessionId');
+    const currentLanguageEl = document.getElementById('currentLanguage');
+    const languageBadge = document.getElementById('languageBadge');
+    const wordCountEl = document.getElementById('wordCount');
+    const transcriptCountEl = document.getElementById('transcriptCount');
+    const durationEl = document.getElementById('duration');
+    const avgConfidenceEl = document.getElementById('avgConfidence');
+    const errorMessage = document.getElementById('errorMessage');
+    const browserWarning = document.getElementById('browserWarning');
+
+    // Language display names
+    const languageNames = {
+      'en-US': 'English (US)',
+      'en-GB': 'English (UK)',
+      'en-AU': 'English (AU)',
+      'en-IN': 'English (IN)',
+      'en-CA': 'English (CA)',
+      'es-ES': 'Spanish (ES)',
+      'es-MX': 'Spanish (MX)',
+      'es-AR': 'Spanish (AR)',
+      'fr-FR': 'French (FR)',
+      'fr-CA': 'French (CA)',
+      'de-DE': 'German (DE)',
+      'de-AT': 'German (AT)',
+      'pt-BR': 'Portuguese (BR)',
+      'pt-PT': 'Portuguese (PT)',
+      'it-IT': 'Italian',
+      'zh-CN': 'Chinese (Simplified)',
+      'zh-TW': 'Chinese (Traditional)',
+      'ja-JP': 'Japanese',
+      'ko-KR': 'Korean',
+      'hi-IN': 'Hindi',
+      'th-TH': 'Thai',
+      'vi-VN': 'Vietnamese',
+      'id-ID': 'Indonesian',
+      'ms-MY': 'Malay',
+      'nl-NL': 'Dutch',
+      'pl-PL': 'Polish',
+      'ru-RU': 'Russian',
+      'uk-UA': 'Ukrainian',
+      'cs-CZ': 'Czech',
+      'sv-SE': 'Swedish',
+      'da-DK': 'Danish',
+      'fi-FI': 'Finnish',
+      'no-NO': 'Norwegian',
+      'el-GR': 'Greek',
+      'tr-TR': 'Turkish',
+      'ro-RO': 'Romanian',
+      'hu-HU': 'Hungarian',
+      'ar-SA': 'Arabic (SA)',
+      'ar-EG': 'Arabic (EG)',
+      'he-IL': 'Hebrew',
+      'fa-IR': 'Persian',
+    };
+
+    // State
+    let session = null;
+    let isPaused = false;
+    let interimText = '';
+    let finalTexts = [];
+    let startTime = null;
+    let durationInterval = null;
+    let currentLang = 'en-US';
+
+    // Check browser support
+    if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
+      browserWarning.style.display = 'block';
+      startBtn.disabled = true;
+    }
+
+    // Update language display
+    function updateLanguageDisplay(langCode) {
+      currentLanguageEl.textContent = langCode;
+      languageBadge.textContent = languageNames[langCode] || langCode;
+    }
+
+    // Language select change
+    languageSelect.addEventListener('change', () => {
+      if (session) {
+        showError('Stop the current session before changing language');
+        languageSelect.value = currentLang;
+        return;
+      }
+      currentLang = languageSelect.value;
+      updateLanguageDisplay(currentLang);
+    });
+
+    // Update status display
+    function updateStatus(state) {
+      statusText.textContent = state.charAt(0).toUpperCase() + state.slice(1);
+
+      statusIndicator.className = 'status-indicator';
+      if (state === 'active') {
+        statusIndicator.classList.add('active');
+      } else if (state === 'paused') {
+        statusIndicator.classList.add('paused');
+      } else if (state === 'error') {
+        statusIndicator.classList.add('error');
+      }
+    }
+
+    // Update transcript display
+    function updateTranscript() {
+      let html = '';
+
+      // Show final transcripts
+      finalTexts.forEach((item, index) => {
+        html += `<span class="final">${item.text}</span> `;
+      });
+
+      // Show interim transcript
+      if (interimText) {
+        html += `<span class="interim">${interimText}</span>`;
+      }
+
+      if (!html) {
+        html = '<p style="color: #999;">Listening...</p>';
+      }
+
+      transcriptOutput.innerHTML = html;
+
+      // Auto-scroll
+      transcriptOutput.scrollTop = transcriptOutput.scrollHeight;
+    }
+
+    // Update statistics
+    function updateStats() {
+      if (session) {
+        const stats = session.getStatistics();
+        wordCountEl.textContent = stats.wordCount;
+        transcriptCountEl.textContent = stats.transcriptCount;
+
+        if (stats.averageConfidence > 0) {
+          avgConfidenceEl.textContent = Math.round(stats.averageConfidence * 100) + '%';
+        }
+      }
+    }
+
+    // Update duration display
+    function updateDuration() {
+      if (startTime && !isPaused) {
+        const elapsed = Date.now() - startTime;
+        const seconds = Math.floor(elapsed / 1000);
+        const minutes = Math.floor(seconds / 60);
+        const remainingSeconds = seconds % 60;
+        durationEl.textContent = `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+      }
+    }
+
+    // Show error
+    function showError(message) {
+      errorMessage.textContent = message;
+      errorMessage.style.display = 'block';
+      setTimeout(() => {
+        errorMessage.style.display = 'none';
+      }, 5000);
+    }
+
+    // Start transcription
+    startBtn.addEventListener('click', async () => {
+      try {
+        currentLang = languageSelect.value;
+        updateLanguageDisplay(currentLang);
+
+        // Create a new session with selected language
+        session = createSession({
+          provider: TranscriptionProvider.WebSpeechAPI,
+          language: currentLang,
+          interimResults: true,
+        });
+
+        const provider = session.provider;
+
+        // Set up event listeners
+        provider.on('stateChange', (state) => {
+          updateStatus(state);
+        });
+
+        provider.on('transcript', (result) => {
+          if (result.isFinal) {
+            finalTexts.push({
+              text: result.text,
+              confidence: result.confidence,
+              timestamp: result.timestamp
+            });
+            interimText = '';
+
+            // Add to session
+            session.addTranscript(result);
+          } else {
+            interimText = result.text;
+          }
+          updateTranscript();
+          updateStats();
+        });
+
+        provider.on('error', (error) => {
+          console.error('Transcription error:', error);
+          showError(error.message || 'An error occurred');
+          updateStatus('error');
+        });
+
+        provider.on('start', () => {
+          console.log('Transcription started with language:', currentLang);
+        });
+
+        provider.on('stop', () => {
+          console.log('Transcription stopped');
+        });
+
+        // Start the session
+        await session.start();
+
+        // Update UI
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        pauseBtn.disabled = false;
+        languageSelect.disabled = true;
+        pauseBtn.textContent = 'Pause';
+        isPaused = false;
+        sessionIdEl.textContent = session.id.substring(0, 8) + '...';
+
+        // Start duration timer
+        startTime = Date.now();
+        durationInterval = setInterval(updateDuration, 1000);
+
+        transcriptOutput.innerHTML = '<p style="color: #999;">Listening...</p>';
+
+      } catch (error) {
+        console.error('Failed to start:', error);
+        showError(error.message || 'Failed to start transcription');
+      }
+    });
+
+    // Stop transcription
+    stopBtn.addEventListener('click', async () => {
+      if (session) {
+        await session.stop();
+
+        // Update UI
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        pauseBtn.disabled = true;
+        languageSelect.disabled = false;
+
+        // Stop duration timer
+        if (durationInterval) {
+          clearInterval(durationInterval);
+          durationInterval = null;
+        }
+
+        updateStatus('stopped');
+      }
+    });
+
+    // Pause/Resume transcription
+    pauseBtn.addEventListener('click', () => {
+      if (session) {
+        if (isPaused) {
+          session.resume();
+          pauseBtn.textContent = 'Pause';
+          isPaused = false;
+          updateStatus('active');
+        } else {
+          session.pause();
+          pauseBtn.textContent = 'Resume';
+          isPaused = true;
+          updateStatus('paused');
+        }
+      }
+    });
+
+    // Clear transcript
+    clearBtn.addEventListener('click', () => {
+      finalTexts = [];
+      interimText = '';
+      transcriptOutput.innerHTML = '<p style="color: #999;">Click "Start Transcription" and speak into your microphone...</p>';
+      wordCountEl.textContent = '0';
+      transcriptCountEl.textContent = '0';
+      avgConfidenceEl.textContent = '-';
+      durationEl.textContent = '0:00';
+
+      if (session) {
+        session = null;
+      }
+
+      startTime = null;
+      if (durationInterval) {
+        clearInterval(durationInterval);
+        durationInterval = null;
+      }
+
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      pauseBtn.disabled = true;
+      languageSelect.disabled = false;
+      updateStatus('idle');
+      sessionIdEl.textContent = '-';
+    });
+
+    // Export transcript
+    exportBtn.addEventListener('click', () => {
+      if (!session || finalTexts.length === 0) {
+        showError('No transcript to export');
+        return;
+      }
+
+      const format = exportFormat.value;
+      const exported = session.export(format);
+
+      // Create download
+      const blob = new Blob([exported.data], { type: exported.mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = exported.filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    // Initialize
+    updateStatus('idle');
+    updateLanguageDisplay(currentLang);
+    console.log('Live Transcribe test page loaded');
+    console.log('Library imported successfully');
+  </script>
+</body>
+</html>

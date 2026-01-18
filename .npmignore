@@ -1,0 +1,29 @@
+# Source files
+src/
+tests/
+examples/
+
+# Config files
+tsconfig.json
+tsconfig.build.json
+tsup.config.ts
+jest.config.js
+.eslintrc.json
+.prettierrc
+
+# Development files
+.github/
+.vscode/
+*.log
+.env
+.env.*
+
+# Test coverage
+coverage/
+
+# Documentation source
+docs/
+
+# Git
+.git/
+.gitignore

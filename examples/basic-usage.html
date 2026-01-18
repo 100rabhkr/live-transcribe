@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Basic Live Transcription</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    button {
+      padding: 10px 20px;
+      margin: 5px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    #output {
+      margin-top: 20px;
+      padding: 15px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      min-height: 200px;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    #output p {
+      margin: 5px 0;
+    }
+    .interim {
+      color: gray;
+      font-style: italic;
+    }
+    .final {
+      color: black;
+      font-weight: 500;
+    }
+    .status {
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 4px;
+    }
+    .status.recording {
+      background-color: #e8f5e9;
+      color: #2e7d32;
+    }
+    .status.stopped {
+      background-color: #fce4ec;
+      color: #c62828;
+    }
+  </style>
+  <script type="module">
+    import { quickStart } from '../dist/index.mjs';
+
+    let session = null;
+
+    async function startTranscription() {
+      const output = document.getElementById('output');
+      const status = document.getElementById('status');
+
+      output.innerHTML = '';
+      status.textContent = 'Recording...';
+      status.className = 'status recording';
+
+      try {
+        session = await quickStart({
+          onTranscript: (result) => {
+            // Remove previous interim result
+            const interimEl = output.querySelector('.interim:last-child');
+            if (interimEl && !result.isFinal) {
+              interimEl.remove();
+            }
+
+            const p = document.createElement('p');
+            p.className = result.isFinal ? 'final' : 'interim';
+            p.textContent = result.text;
+
+            if (result.confidence && result.isFinal) {
+              p.title = `Confidence: ${(result.confidence * 100).toFixed(1)}%`;
+            }
+
+            output.appendChild(p);
+            output.scrollTop = output.scrollHeight;
+          },
+          onError: (error) => {
+            console.error('Transcription error:', error);
+            status.textContent = `Error: ${error.message}`;
+            status.className = 'status stopped';
+          },
+          onStart: () => {
+            console.log('Transcription started');
+          },
+          onStop: () => {
+            console.log('Transcription stopped');
+            status.textContent = 'Stopped';
+            status.className = 'status stopped';
+          }
+        });
+
+        document.getElementById('start').disabled = true;
+        document.getElementById('stop').disabled = false;
+      } catch (error) {
+        console.error('Failed to start:', error);
+        status.textContent = `Failed to start: ${error.message}`;
+        status.className = 'status stopped';
+      }
+    }
+
+    async function stopTranscription() {
+      if (session) {
+        await session.stop();
+        session = null;
+        document.getElementById('start').disabled = false;
+        document.getElementById('stop').disabled = true;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('start').onclick = startTranscription;
+      document.getElementById('stop').onclick = stopTranscription;
+      document.getElementById('stop').disabled = true;
+    });
+  </script>
+</head>
+<body>
+  <h1>Live Transcription Demo</h1>
+  <p>Click "Start Recording" to begin live speech-to-text transcription using the Web Speech API.</p>
+
+  <div>
+    <button id="start">Start Recording</button>
+    <button id="stop">Stop</button>
+  </div>
+
+  <div id="status" class="status stopped">Ready</div>
+
+  <div id="output"></div>
+
+  <p><small>Note: This example uses the browser's built-in Web Speech API. Make sure you're using Chrome, Edge, or Safari.</small></p>
+</body>
+</html>
